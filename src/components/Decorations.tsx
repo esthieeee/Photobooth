@@ -34,11 +34,11 @@ function Decorations({ photos }: { photos: string[] }) {    const [frameColor, s
         exportInProgress.current = true
         setIsDownloading(true)
         setSaved(false)
-        setDownloadMessage('Saving your decorated photostrip…')
+        setDownloadMessage('Saving your frame and stickers…')
         try {
-            await createPhotostrip(title.trim(), await renderStrip())
+            await createPhotostrip(title.trim(), { frameColor, stickers })
             setSaved(true)
-            setDownloadMessage('Saved! You can find this version in My Photostrips.')
+            setDownloadMessage('Design saved! Download your photostrip to keep the photos.')
         } catch (cause) {
             setDownloadMessage(cause instanceof Error ? cause.message : 'Could not save the photostrip.')
         } finally {
@@ -241,13 +241,14 @@ return (
             >
                 {isDownloading ? 'Preparing download…' : 'Download Photostrip'}
             </button>
+            <p>Save your title, frame, and sticker positions to your account. Photos are not uploaded; download the PNG to keep them.</p>
             <div className="save-strip-controls">
                 <label htmlFor="strip-title">Photostrip title</label>
                 <input id="strip-title" value={title} maxLength={100} disabled={isDownloading}
                     onChange={event => setTitle(event.target.value)} />
                 <button type="button" disabled={isDownloading || !title.trim() || photos.length !== 3}
-                    onClick={() => void saveToGallery()}>Save photostrip to my account</button>
-                {saved && <Link to="/gallery">View My Photostrips</Link>}
+                    onClick={() => void saveToGallery()}>Save design to my account</button>
+                {saved && <Link to="/gallery">View My Designs</Link>}
             </div>
             <p role="status">{downloadMessage}</p>
         </div>

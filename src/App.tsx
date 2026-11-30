@@ -26,7 +26,7 @@ function App() {
             <nav className="page-nav" aria-label="Photobooth pages">
                 <NavLink to="/camera">Take Photos</NavLink>
                 {photos.length === 3 && <NavLink to="/decorate">Decorate</NavLink>}
-                <NavLink to="/gallery">My Photostrips</NavLink>
+                <NavLink to="/gallery">My Designs</NavLink>
             </nav>
             <Routes>
                 <Route path="/camera" element={<>
@@ -38,7 +38,7 @@ function App() {
                     <h1>Decorate Your Photos</h1>
                     <p>Step 2: Decorate your photos!</p>
                     <button type="button" onClick={retakePhotos}>Retake Photos</button>
-                    <p>Save or download your finished strip before leaving this page; unsaved decorations reset when you leave.</p>
+                    <p>Download your finished strip to keep your photos. You can save the frame and stickers separately as a design. Unsaved decorations reset when you leave.</p>
                     <Decorations photos={photos} />
                     <section className="photo-downloads" aria-label="Download original photos">
                         <h2>Download Original Photos</h2>
@@ -49,7 +49,7 @@ function App() {
                                 <figcaption><a href={photo} download={`photobooth-${index + 1}.png`}>Download Photo {index + 1}</a></figcaption>
                             </figure>)}
                         </div>
-                        <Link to="/gallery">View saved photostrips</Link>
+                        <Link to="/gallery">View saved designs</Link>
                     </section>
                 </> : <Navigate to="/camera" replace />} />
                 <Route path="/gallery" element={<Gallery />} />

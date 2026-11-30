@@ -1,6 +1,12 @@
 body {
   margin: 0;
-  font-family: "Times New Roman", serif;
-  background: white;
-  color: black;
+  min-height: 100vh;
+  font-family: "Trebuchet MS", sans-serif;
+  background-color: white;
+  background-image: url('./aesthetics/background.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  color: #C9879F;
 }

@@ -21,7 +21,7 @@ function App() {
         <main>
             <h1>My Photobooth</h1>
             <p role="status">
-                {isDecorating ? 'Step 2 of 2: Decorate your photos' : 'Step 1 of 2: Take your photos'}
+                {isDecorating ? 'Step 2: Decorate your photos! ' : 'Step 1: Take your photos⋆ ˚｡⋆୨୧˚'}
             </p>
             {!isDecorating ? (
                 <Camera onCapture={finishCapture} />

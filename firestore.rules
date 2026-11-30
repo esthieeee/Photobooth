@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Browser requests go through Express. The Admin SDK bypasses these rules;
+    // Express verifies the token and scopes every operation to that user's UID.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

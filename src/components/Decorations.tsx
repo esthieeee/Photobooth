@@ -1,5 +1,8 @@
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { toPng } from 'html-to-image'
+import { Link } from 'react-router-dom'
+import { createPhotostrip } from '../api'
 import './Decorations.css'
 
 type Sticker = {
@@ -11,6 +14,63 @@ type Sticker = {
 
 function Decorations({ photos }: { photos: string[] }) {    const [frameColor, setFrameColor] = useState('white')
     const [stickers, setStickers] = useState<Sticker[]>([])
+    const stripRef = useRef<HTMLDivElement>(null)
+    const exportInProgress = useRef(false)
+    const [isDownloading, setIsDownloading] = useState(false)
+    const [downloadMessage, setDownloadMessage] = useState('')
+    const [title, setTitle] = useState('My Photostrip')
+    const [saved, setSaved] = useState(false)
+
+    async function renderStrip() {
+        const strip = stripRef.current
+        if (!strip) throw new Error('The photostrip is not ready.')
+        await document.fonts.ready
+        await Promise.all(Array.from(strip.querySelectorAll('img')).map(image => image.decode()))
+        return toPng(strip, { pixelRatio: 3, style: { margin: '0', boxShadow: 'none' } })
+    }
+
+    async function saveToGallery() {
+        if (exportInProgress.current || photos.length !== 3 || !title.trim()) return
+        exportInProgress.current = true
+        setIsDownloading(true)
+        setSaved(false)
+        setDownloadMessage('Saving your decorated photostrip…')
+        try {
+            await createPhotostrip(title.trim(), await renderStrip())
+            setSaved(true)
+            setDownloadMessage('Saved! You can find this version in My Photostrips.')
+        } catch (cause) {
+            setDownloadMessage(cause instanceof Error ? cause.message : 'Could not save the photostrip.')
+        } finally {
+            exportInProgress.current = false
+            setIsDownloading(false)
+        }
+    }
+
+    async function downloadPhotostrip() {
+        const strip = stripRef.current
+        if (!strip || photos.length !== 3 || exportInProgress.current) return
+
+        exportInProgress.current = true
+        setIsDownloading(true)
+        setDownloadMessage('Preparing your photostrip…')
+
+        try {
+            const png = await renderStrip()
+            const link = document.createElement('a')
+            link.href = png
+            link.download = `photostrip-${Date.now()}.png`
+            document.body.appendChild(link)
+            link.click()
+            link.remove()
+            setDownloadMessage('Your photostrip download has started.')
+        } catch {
+            setDownloadMessage('Could not download the photostrip. Please try again.')
+        } finally {
+            exportInProgress.current = false
+            setIsDownloading(false)
+        }
+    }
 
     function addSticker(emoji: string) {
     setStickers(previous => [
@@ -88,6 +148,7 @@ return (
 </button>
  
 <div
+    ref={stripRef}
     className={`photostrip ${
         frameColor === 'gingham'
             ? 'frame-gingham'
@@ -173,6 +234,22 @@ return (
 
 
             </div>
+            <button
+                type="button"
+                onClick={() => void downloadPhotostrip()}
+                disabled={photos.length !== 3 || isDownloading}
+            >
+                {isDownloading ? 'Preparing download…' : 'Download Photostrip'}
+            </button>
+            <div className="save-strip-controls">
+                <label htmlFor="strip-title">Photostrip title</label>
+                <input id="strip-title" value={title} maxLength={100} disabled={isDownloading}
+                    onChange={event => setTitle(event.target.value)} />
+                <button type="button" disabled={isDownloading || !title.trim() || photos.length !== 3}
+                    onClick={() => void saveToGallery()}>Save photostrip to my account</button>
+                {saved && <Link to="/gallery">View My Photostrips</Link>}
+            </div>
+            <p role="status">{downloadMessage}</p>
         </div>
     )
 }

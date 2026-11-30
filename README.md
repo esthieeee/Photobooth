@@ -1,75 +1,157 @@
-# React + TypeScript + Vite
+# Photobooth
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript photobooth with Google authentication, three-shot capture,
+frame/sticker editing, PNG export, and an Express/Firebase saved-strip gallery.
 
-Currently, two official plugins are available:
+## Pages
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- `/login`: Google sign-in
+- `/camera`: capture three photos with countdowns
+- `/decorate`: edit the current strip, download it, or save it to your account
+- `/gallery`: read saved strips, rename, download, and delete them
 
-## React Compiler
+A refresh on `/decorate` returns to the camera because unsaved photos live in
+React state. Saved strips persist in Firebase. Leaving the editor resets unsaved
+decorations. Sign-out clears the in-memory capture and stops the camera.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Architecture
 
-## Expanding the ESLint configuration
+Browser → authenticated HTTP request → Express → Firestore + Cloud Storage.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+`src/api.ts` attaches a Firebase ID token to each request. `functions/app.js`
+verifies it using Firebase Admin and scopes operations to the verified UID.
+`functions/firebase.js` stores metadata in
+`users/{uid}/photostrips/{id}` and PNG files in
+`users/{uid}/photostrips/{id}.png`. Firestore contains the title, owner ID, storage
+path, and creation/update times; it does not contain base64 images.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+| HTTP method | Endpoint | Behavior |
+| --- | --- | --- |
+| GET | `/api/photostrips` | List the current user's saved strips |
+| POST | `/api/photostrips` | Save `{title, image}`; image is a PNG data URL |
+| PUT | `/api/photostrips/:id` | Rename with `{title}` |
+| DELETE | `/api/photostrips/:id` | Delete the image and metadata |
+| GET | `/api/photostrips/:id/image` | Read an image after checking ownership |
+| GET | `/api/health` | Public server liveness check, not a Firebase readiness check |
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+All photo routes require `Authorization: Bearer <Firebase ID token>`.
+Titles must be 1–100 characters. PNG uploads are limited to 8 MB. Missing or
+invalid credentials return 401; another user's strip returns 404. Private image
+requests use authenticated fetch and temporary browser object URLs rather than
+public download-token links. Firestore browser access is denied by default;
+the server is responsible for authorization because the Admin SDK bypasses rules.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+`src/savePhotos.ts` is the earlier original-photo upload helper; the UI now saves
+finished decorated strips through Express instead. Original-photo downloads
+remain available in the editor.
 
+## Install
+
+Use Node 22 (the deployed Functions runtime) or a compatible newer Node release.
+
+```sh
+npm install
+npm --prefix functions install
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## Local demo without a billing account
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Install Java 21 or newer and the Firebase CLI (the commands below use `npx`).
+Start these three commands in separate terminals in this repository:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```sh
+# Terminal 1: local Firebase Auth, Firestore, and Storage
+npm run emulators
 ```
+
+```sh
+# Terminal 2: Express connected ONLY to the demo emulators
+npm run dev:api:emulator
+```
+
+```sh
+# Terminal 3: React connected to the demo Auth emulator
+npm run dev:emulator
+```
+
+Open the Vite URL. The Auth emulator uses a simulated Google sign-in popup;
+create a test identity there. It does not authenticate a real Google account.
+The emulator UI is at http://127.0.0.1:4000. Data in this demo is local and
+normally disappears when emulators stop. All demo services use the
+`demo-photobooth` project, separate from the live Firebase project.
+
+## Local development against the real Firebase project
+
+1. In Firebase Console, enable Google under Authentication and authorize localhost.
+2. Create a default Firestore database in production mode.
+3. Create the Cloud Storage bucket; the configured name is
+   `my-photobooth-1a2c7.firebasestorage.app`. Cloud Storage requires Blaze billing.
+4. Configure server Application Default Credentials (for example with
+   `gcloud auth application-default login`, using an account permitted to access
+   this Firebase project). Alternatively point `GOOGLE_APPLICATION_CREDENTIALS`
+   at a service-account JSON file stored OUTSIDE this repository. Never put Admin
+   credentials in React code or `VITE_` environment variables.
+5. Start the Express server and Vite in separate terminals:
+
+```sh
+npm run dev:api
+npm run dev
+```
+
+Vite proxies `/api` to `127.0.0.1:3001`. `npm run dev` alone can show the camera
+and editor but cannot load/save gallery records without the API.
+
+## Deploy
+
+Firebase Hosting alone cannot execute Express. This repository deploys Express as
+an HTTP Cloud Function named `api`, and Hosting forwards `/api/**` to it.
+Cloud Functions and Cloud Storage deployment require Blaze billing. Enable
+Firestore and Storage before deploying. The cloud function uses its runtime
+service account; no private key is bundled into the website.
+
+```sh
+npm run build
+npx firebase-tools deploy --only functions,firestore,storage,hosting
+```
+
+Deploy all four targets when publishing this backend for the first time. The
+Hosting configuration has the API rewrite before the React page fallback.
+Do not publish only Hosting before the API exists. Ensure the hosted domain is
+listed in Authentication's authorized domains.
+
+## Checks
+
+```sh
+npm run build
+npm run lint
+npm test
+```
+
+API tests exercise all HTTP methods, validation, invalid/missing tokens, and
+cross-user access. They use an in-memory test repository, not production data.
+Run the real Firebase SDK integration test against disposable emulators with:
+
+```sh
+npx firebase-tools emulators:exec --only auth,firestore,storage --project demo-photobooth 'node --test functions/test/firebase.integration.js'
+```
+
+The integration test creates two emulator users, verifies tokens through the
+Admin SDK, stores/retrieves an actual PNG in the Storage emulator, checks
+Firestore writes and renames, rejects cross-user access, and verifies deletion.
+
+## Demo checklist
+
+1. Sign in and visit `/camera`.
+2. Take three shots and choose a frame and stickers on `/decorate`.
+3. Download a PNG locally; add a title and save the decorated strip to the account.
+4. Open `/gallery`, reload, and confirm the saved strip remains.
+5. Rename the strip (PUT) and download it (authenticated GET).
+6. Sign out and sign in as another user; the first user's strip must not appear.
+7. Sign back in as the owner and delete the strip (DELETE).
+8. Verify its Firestore document and Storage file are gone.
+
+## Milestone submission
+
+`repository-link.txt` contains the GitHub URL to submit on CMSX. Commit and push
+your completed changes before submitting. No CMSX submission or TA demo is
+performed by this code.

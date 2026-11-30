@@ -7,11 +7,19 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:api": "node functions/local.js",
+    "test": "node --test functions/test/*.test.js",
+    "emulators": "npx firebase-tools emulators:start --only auth,firestore,storage --project demo-photobooth",
+    "dev:api:emulator": "GCLOUD_PROJECT=demo-photobooth FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:9199 node functions/local.js",
+    "dev:emulator": "VITE_USE_EMULATORS=true vite"
   },
   "dependencies": {
+    "firebase": "^13.4.0",
+    "html-to-image": "^1.11.13",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

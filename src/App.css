@@ -40,3 +40,31 @@
   width: 100%;
   margin-bottom: 12px;
 }
+
+.page-nav, .gallery-actions, .save-strip-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 20px 0;
+}
+.page-nav a[aria-current="page"] { font-weight: bold; text-decoration-thickness: 3px; }
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 320px));
+  justify-content: center;
+  gap: 24px;
+  padding: 20px;
+}
+.saved-strip {
+  padding: 20px;
+  background: #fff8f2;
+  border: 1px solid #c9879f;
+  border-radius: 12px;
+  text-align: center;
+}
+.saved-strip img { display: block; width: 100%; height: auto; }
+.saved-strip input { box-sizing: border-box; width: 100%; margin: 8px 0; }
+input, button { font: inherit; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
